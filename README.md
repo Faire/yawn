@@ -115,3 +115,5 @@ Do you want to contribute with a PR? Make sure to read our [Contributing Guide](
 
 [yawn-gradle-plugin-readme]: /yawn-gradle-plugin/README.md
 [yawn-test-query-factory]: /yawn-database-test/src/main/kotlin/com/faire/yawn/setup/hibernate/YawnTestQueryFactory.kt
+
+<!-- QD3RWIXF5Z7AGHE -->
