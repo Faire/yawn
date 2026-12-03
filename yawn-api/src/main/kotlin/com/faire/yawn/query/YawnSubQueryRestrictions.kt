@@ -1,6 +1,7 @@
 package com.faire.yawn.query
 
 import com.faire.yawn.YawnDef
+import com.faire.yawn.criteria.builder.BaseDetachedYawnBuilder
 import com.faire.yawn.criteria.builder.DetachedProjectedYawnBuilder
 import com.faire.yawn.query.YawnDetachedQueryRestriction.EqualsAllDetached
 import com.faire.yawn.query.YawnDetachedQueryRestriction.EqualsDetached
@@ -86,14 +87,14 @@ object YawnSubQueryRestrictions {
         return YawnQueryCriterion(NotInDetached(column, detachedBuilder))
     }
 
-    fun <SOURCE : Any, F> exists(
-        detachedBuilder: DetachedProjectedYawnBuilder<*, *, *, F>,
+    fun <SOURCE : Any> exists(
+        detachedBuilder: BaseDetachedYawnBuilder,
     ): YawnQueryCriterion<SOURCE> {
         return YawnQueryCriterion(ExistsDetached(detachedBuilder))
     }
 
-    fun <SOURCE : Any, F> notExists(
-        detachedBuilder: DetachedProjectedYawnBuilder<*, *, *, F>,
+    fun <SOURCE : Any> notExists(
+        detachedBuilder: BaseDetachedYawnBuilder,
     ): YawnQueryCriterion<SOURCE> {
         return YawnQueryCriterion(NotExistsDetached(detachedBuilder))
     }
