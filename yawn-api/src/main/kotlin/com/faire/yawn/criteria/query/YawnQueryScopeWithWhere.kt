@@ -3,6 +3,7 @@ package com.faire.yawn.criteria.query
 import com.faire.yawn.YawnDef
 import com.faire.yawn.YawnStringifiable
 import com.faire.yawn.YawnTableDef
+import com.faire.yawn.criteria.builder.BaseDetachedYawnBuilder
 import com.faire.yawn.criteria.builder.DetachedProjectedYawnBuilder
 import com.faire.yawn.query.YawnQueryCriterion
 import com.faire.yawn.query.YawnQueryWithCriterion
@@ -420,14 +421,14 @@ sealed interface YawnQueryScopeWithWhere<SOURCE : Any, T : Any> {
         add(YawnSubQueryRestrictions.notIn(column, detachedBuilder))
     }
 
-    fun <F> addExists(
-        detachedBuilder: DetachedProjectedYawnBuilder<*, *, *, F>,
+    fun addExists(
+        detachedBuilder: BaseDetachedYawnBuilder,
     ) {
         add(YawnSubQueryRestrictions.exists(detachedBuilder))
     }
 
-    fun <F> addNotExists(
-        detachedBuilder: DetachedProjectedYawnBuilder<*, *, *, F>,
+    fun addNotExists(
+        detachedBuilder: BaseDetachedYawnBuilder,
     ) {
         add(YawnSubQueryRestrictions.notExists(detachedBuilder))
     }

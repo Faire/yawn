@@ -97,7 +97,7 @@ data class YawnQuery<SOURCE : Any, T : Any>(
                 is YawnQueryRestrictionWithNestedRestriction<*> -> criteriaStack.addAll(
                     criterion.yawnRestriction.criteria,
                 )
-                is YawnDetachedQueryRestriction<*, *> -> return true
+                is YawnQueryRestriction.YawnQueryRestrictionWithSubQuery<*> -> return true
                 else -> continue
             }
         }
