@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+  checks: write # for dorny/test-reporter to publish the test results check
+
 jobs:
   ci:
     runs-on: ubuntu-latest
