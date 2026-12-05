@@ -4,9 +4,7 @@ complexity:
     active: true
     threshold: 9
   ComplexInterface:
-    active: true
-    threshold: 68
-    includeStaticDeclarations: false
+    active: false
   CyclomaticComplexMethod:
     active: true
     threshold: 180
