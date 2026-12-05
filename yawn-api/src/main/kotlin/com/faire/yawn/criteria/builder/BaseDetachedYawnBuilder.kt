@@ -9,13 +9,13 @@ import org.hibernate.criterion.DetachedCriteria
 /**
  * Anything that compiles to a Hibernate [DetachedCriteria], i.e. a sub-query.
  *
- * Implemented by [DetachedProjectedYawnBuilder], whose projected value a restriction can be compared against.
- *
- * Restrictions that read a value require that class by asking for its projected type; `exists`/`notExists` ask
- * for the base, since neither needs to know about what was selected.
+ * Implemented by:
+ * * [DetachedProjectedYawnBuilder], for a projected value against which a restriction can be compared; and
+ * * [DetachedYawnBuilder], one that projects nothing and thus can only be tested for existence.
  *
  * Note this takes no type parameters, including no `SOURCE` (it would mean *outer* entity for a correlated sub-query,
- * and the sub-query's *own* entity for a detached one, since a detached sub-query has nothing outer to correlate against).
+ * and the sub-query's *own* entity for a detached one, since a detached sub-query has nothing outer to correlate
+ * against).
  */
 interface BaseDetachedYawnBuilder {
     fun compile(context: YawnCompilationContext): DetachedCriteria
