@@ -7,5 +7,5 @@ package com.faire.yawn
 interface YawnTableRef<T : Any, DEF : YawnTableDef<T, T>> : YawnRef<T, DEF> {
     fun create(parent: YawnTableDefParent): DEF
 
-    fun <PARENT_SOURCE : Any> forSubQuery(): YawnTableDef<PARENT_SOURCE, T>
+    fun <PARENT_SOURCE : Any> forSubQuery(): YawnSubQueryRoot<YawnTableDef<PARENT_SOURCE, T>>
 }

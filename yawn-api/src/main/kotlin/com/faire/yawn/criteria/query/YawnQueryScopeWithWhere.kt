@@ -3,11 +3,12 @@ package com.faire.yawn.criteria.query
 import com.faire.yawn.YawnDef
 import com.faire.yawn.YawnEntityTableDef
 import com.faire.yawn.YawnStringifiable
+import com.faire.yawn.YawnSubQueryRoot
 import com.faire.yawn.YawnTableDef
 import com.faire.yawn.criteria.builder.BaseDetachedYawnBuilder
 import com.faire.yawn.criteria.builder.DetachedProjectedYawnBuilder
 import com.faire.yawn.criteria.builder.DetachedYawnBuilder
-import com.faire.yawn.query.YawnQuery
+import com.faire.yawn.newQuery
 import com.faire.yawn.query.YawnQueryCriterion
 import com.faire.yawn.query.YawnQueryWithCriterion
 import com.faire.yawn.query.YawnRestrictions
@@ -449,20 +450,18 @@ sealed interface YawnQueryScopeWithWhere<SOURCE : Any, T : Any> {
      * ```
      */
     fun <ST : Any, DEF : YawnEntityTableDef<SOURCE, ST>> addExists(
-        tableDef: DEF,
+        root: YawnSubQueryRoot<DEF>,
         lambda: ExistsYawnQueryScope<SOURCE, ST, DEF>.(tableDef: DEF) -> Unit,
     ) {
-        val query = YawnQuery<SOURCE, ST>(tableDef.entityClass)
-        add(YawnSubQueryRestrictions.exists(DetachedYawnBuilder.create(tableDef, query, lambda)))
+        add(YawnSubQueryRestrictions.exists(DetachedYawnBuilder.create(root.tableDef, root.newQuery(), lambda)))
     }
 
     /** Negated counterpart of the inline [addExists]. */
     fun <ST : Any, DEF : YawnEntityTableDef<SOURCE, ST>> addNotExists(
-        tableDef: DEF,
+        root: YawnSubQueryRoot<DEF>,
         lambda: ExistsYawnQueryScope<SOURCE, ST, DEF>.(tableDef: DEF) -> Unit,
     ) {
-        val query = YawnQuery<SOURCE, ST>(tableDef.entityClass)
-        add(YawnSubQueryRestrictions.notExists(DetachedYawnBuilder.create(tableDef, query, lambda)))
+        add(YawnSubQueryRestrictions.notExists(DetachedYawnBuilder.create(root.tableDef, root.newQuery(), lambda)))
     }
 
     fun <F> addEqAll(

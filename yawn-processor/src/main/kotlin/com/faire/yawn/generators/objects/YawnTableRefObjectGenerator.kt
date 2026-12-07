@@ -2,6 +2,7 @@ package com.faire.yawn.generators.objects
 
 import com.faire.ksp.getAnnotationsByType
 import com.faire.ksp.getEffectiveVisibility
+import com.faire.yawn.YawnSubQueryRoot
 import com.faire.yawn.YawnTableDefParent.SubqueryTableDefParent
 import com.faire.yawn.YawnTableRef
 import com.faire.yawn.generators.addGeneratedAnnotation
@@ -96,12 +97,19 @@ internal object YawnTableRefObjectGenerator : YawnReferenceObjectGenerator {
             as? String
             ?: "detached"
         val parentSourceType = TypeVariableName("PARENT_SOURCE", Any::class.asTypeName())
+        val subQueryRootType = YawnSubQueryRoot::class.asClassName()
 
         return FunSpec.builder("forSubQuery")
             .addTypeVariable(parentSourceType)
             .addModifiers(KModifier.OVERRIDE)
-            .returns(returnType.parameterizedBy(parentSourceType))
-            .addStatement("return %T(%T(%S))", newClassName, SubqueryTableDefParent::class.asClassName(), entityName)
+            .returns(subQueryRootType.parameterizedBy(returnType.parameterizedBy(parentSourceType)))
+            .addStatement(
+                "return %T(%T(%T(%S)))",
+                subQueryRootType,
+                newClassName,
+                SubqueryTableDefParent::class.asClassName(),
+                entityName,
+            )
             .build()
     }
 }

@@ -44,7 +44,7 @@ class Yawn(
             ) -> YawnQueryProjection<T, PROJECTION>,
         ): DetachedProjectedYawnBuilder<T, T, DEF, PROJECTION> {
             @Suppress("UNCHECKED_CAST") // DEF is YawnEntityTableDef<T, T>, so this cast is safe
-            val tableDef = tableRef.forSubQuery<T>() as DEF
+            val tableDef = tableRef.forSubQuery<T>().tableDef as DEF
             val query = YawnQuery<T, T>(tableDef.entityClass)
             return DetachedProjectedYawnBuilder.create(tableDef, query, lambda)
         }
