@@ -143,25 +143,56 @@ internal class YawnSubQueryTest : BaseYawnDatabaseTest() {
         transactor.open { session ->
             // Authors who have written a 500+ page book or who have written a book < 100 pages
             val people = session.query(PersonTable) { people ->
-                val selectAuthorsOfLargeBooks = createProjectedSubQuery(BookTable.forSubQuery()) { books ->
+                val hasLargeBook = createSubQuery(BookTable.forSubQuery()) { books ->
                     addEq(books.author.foreignKey, people.id)
                     addGt(books.numberOfPages, 500)
-                    project(books.author.foreignKey)
                 }
 
-                val selectAuthorsOfShortBooks = createProjectedSubQuery(BookTable.forSubQuery()) { books ->
+                val hasShortBook = createSubQuery(BookTable.forSubQuery()) { books ->
                     addEq(books.author.foreignKey, people.id)
                     addLe(books.numberOfPages, 100)
-                    project(books.author.foreignKey)
                 }
 
                 addOr(
-                    YawnSubQueryRestrictions.exists(selectAuthorsOfLargeBooks),
-                    YawnSubQueryRestrictions.exists(selectAuthorsOfShortBooks),
+                    YawnSubQueryRestrictions.exists(hasLargeBook),
+                    YawnSubQueryRestrictions.exists(hasShortBook),
                 )
             }.list()
 
             assertThat(people.map { it.name }).containsExactlyInAnyOrder("J.R.R. Tolkien", "Hans Christian Andersen")
+        }
+    }
+
+    @Test
+    fun `exists on an un-projected subquery with a join`() {
+        transactor.open { session ->
+            val people = session.query(PersonTable) { people ->
+                addExists(BookTable.forSubQuery()) { books ->
+                    val publishers = join(books.publisher)
+                    addEq(books.author.foreignKey, people.id)
+                    addEq(publishers.name, "Penguin")
+                }
+            }.list()
+
+            assertThat(people.map { it.name })
+                .containsExactlyInAnyOrder("J.K. Rowling", "Hans Christian Andersen")
+        }
+    }
+
+    @Test
+    fun `notExists on an un-projected subquery`() {
+        transactor.open { session ->
+            val people = session.query(PersonTable) { people ->
+                addNotExists(BookTable.forSubQuery()) { books ->
+                    addEq(books.author.foreignKey, people.id)
+                }
+            }.list()
+
+            assertThat(people.map { it.name }).doesNotContain(
+                "J.R.R. Tolkien",
+                "J.K. Rowling",
+                "Hans Christian Andersen",
+            )
         }
     }
 }

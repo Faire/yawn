@@ -44,6 +44,44 @@ val people = session.query(PersonTable) { people ->
 }.list()
 ```
 
+### Testing for existence
+
+A sub-query that is only tested with `addExists` / `addNotExists` does not need a projection; you can easily create
+one inline:
+
+```kotlin
+val people = session.query(PersonTable) { people ->
+    addExists(BookTable.forSubQuery()) { books ->
+        addEq(books.author.foreignKey, people.id)
+        addGt(books.numberOfPages, 500)
+    }
+}.list()
+```
+
+Or, when you need the sub-query as a value (e.g. to combine on logical expressions), build it with `createSubQuery`:
+
+```kotlin
+val people = session.query(PersonTable) { people ->
+    val hasLargeBook = createSubQuery(BookTable.forSubQuery()) { books ->
+        addEq(books.author.foreignKey, people.id)
+        addGt(books.numberOfPages, 500)
+    }
+    val hasShortBook = createSubQuery(BookTable.forSubQuery()) { books ->
+        addEq(books.author.foreignKey, people.id)
+        addLe(books.numberOfPages, 100)
+    }
+
+    addOr(
+        YawnSubQueryRestrictions.exists(hasLargeBook),
+        YawnSubQueryRestrictions.exists(hasShortBook),
+    )
+}.list()
+```
+
+A sub-query built this way cannot be passed to a restriction that reads a value, such as `addIn` or `addEq`; those
+require a projected sub-query. There is no detached equivalent, because a detached sub-query cannot reference the
+outer query, so its existence would be the same for every row.
+
 ## Risks
 
 While **Yawn** provides guarantees through the type system that a sub-query is only used against columns of the correct
