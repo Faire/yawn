@@ -12,6 +12,15 @@ interface YawnQueryRestriction<SOURCE : Any> {
         val criteria: List<YawnQueryCriterion<SOURCE>>
     }
 
+    /**
+     * A restriction that embeds a sub-query, whatever it then does with it.
+     *
+     * [YawnQuery.hasSubQuery] looks for this to decide whether the query needs sub-query aliasing, so it has to
+     * be satisfied by restrictions that compare against a projected value ([YawnDetachedQueryRestriction]) *and*
+     * by those that only test for existence, which have no projected value to name.
+     */
+    interface YawnQueryRestrictionWithSubQuery<SOURCE : Any> : YawnQueryRestriction<SOURCE>
+
     fun compile(context: YawnCompilationContext): Criterion
 
     class Equals<SOURCE : Any, F>(

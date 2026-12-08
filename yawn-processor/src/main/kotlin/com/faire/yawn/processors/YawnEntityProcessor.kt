@@ -3,6 +3,7 @@ package com.faire.yawn.processors
 import com.faire.ksp.getAllPropertiesWithAllAnnotations
 import com.faire.yawn.YawnDef
 import com.faire.yawn.YawnEntity
+import com.faire.yawn.YawnEntityTableDef
 import com.faire.yawn.YawnTableDef
 import com.faire.yawn.generators.objects.YawnTableRefObjectGenerator
 import com.faire.yawn.generators.properties.CollectionJoinColumnDefGenerator
@@ -43,6 +44,7 @@ import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.TypeAliasSpec
 import com.squareup.kotlinpoet.TypeSpec
+import com.squareup.kotlinpoet.ksp.toClassName
 import kotlin.reflect.KClass
 
 private val entityTypeAliasGenerators = listOf(
@@ -57,6 +59,7 @@ private val entityTypeAliasGenerators = listOf(
 internal class YawnEntityProcessor(codeGenerator: CodeGenerator) : BaseYawnProcessor(codeGenerator) {
     override val annotationClass: KClass<out Annotation> = YawnEntity::class
     override val yawnDefClass: KClass<out YawnDef<*, *>> = YawnTableDef::class
+    override val yawnSuperClass: KClass<out YawnDef<*, *>> = YawnEntityTableDef::class
 
     override fun generateYawnDefClassName(originalClassName: ClassName): String {
         return generateTableDefClassName(originalClassName)
@@ -103,6 +106,7 @@ internal class YawnEntityProcessor(codeGenerator: CodeGenerator) : BaseYawnProce
     ): TypeSpec.Builder {
         return classBuilder
             .addSuperclassConstructorParameter(PARENT_PARAMETER_NAME)
+            .addSuperclassConstructorParameter("%T::class.java", yawnContext.classDeclaration.toClassName())
             .addTypes(generateEmbeddedDefinitions(yawnContext))
     }
 

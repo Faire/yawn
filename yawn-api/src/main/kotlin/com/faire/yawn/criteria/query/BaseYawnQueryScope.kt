@@ -1,8 +1,9 @@
 package com.faire.yawn.criteria.query
 
 import com.faire.yawn.YawnDef
-import com.faire.yawn.YawnTableDef
+import com.faire.yawn.YawnEntityTableDef
 import com.faire.yawn.criteria.builder.DetachedProjectedYawnBuilder
+import com.faire.yawn.criteria.builder.DetachedYawnBuilder
 import com.faire.yawn.project.YawnQueryProjection
 import com.faire.yawn.query.YawnQuery
 import com.faire.yawn.query.YawnQueryWithCriterion
@@ -33,17 +34,41 @@ abstract class BaseYawnQueryScope<SOURCE : Any, T : Any, DEF : YawnDef<SOURCE, T
      * @param DEF the table definition of the entity being sub-queried.
      * @param PROJECTION the type of the projection being returned by the subquery.
      *
-     * @param tableDef the table definition of the entity being sub-queried.
+     * @param tableDef the table definition of the entity being sub-queried. Only an entity can be sub-queried, so
+     * this does not accept the definition of an element collection.
      * @param lambda to be used to add criteria to the subquery.
      */
-    inline fun <reified ST : Any, DEF : YawnTableDef<SOURCE, ST>, PROJECTION : Any?> createProjectedSubQuery(
+    fun <ST : Any, DEF : YawnEntityTableDef<SOURCE, ST>, PROJECTION : Any?> createProjectedSubQuery(
         tableDef: DEF,
-        noinline lambda: ProjectedYawnQueryScope<SOURCE, ST, DEF, PROJECTION>.(
+        lambda: ProjectedYawnQueryScope<SOURCE, ST, DEF, PROJECTION>.(
             tableDef: DEF,
         ) -> YawnQueryProjection<SOURCE, PROJECTION>,
     ): DetachedProjectedYawnBuilder<SOURCE, ST, DEF, PROJECTION> {
-        val query = YawnQuery<SOURCE, ST>(ST::class.java)
+        val query = YawnQuery<SOURCE, ST>(tableDef.entityClass)
         return DetachedProjectedYawnBuilder.create(tableDef, query, lambda)
+    }
+
+    /**
+     * Creates a sub-query that selects nothing, for use with `addExists`/`addNotExists`.
+     *
+     * Use this over [createProjectedSubQuery] whenever the sub-query is only being tested for existence: there is
+     * no projection, and the result cannot be handed to a restriction that would try to read one.
+     *
+     * Note there is deliberately no detached counterpart to this, the way [createProjectedSubQuery] has
+     * [com.faire.yawn.Yawn.createProjectedDetachedCriteria]. Projecting nothing means the sub-query can only be
+     * tested for existence, and a detached sub-query cannot reference the outer query - so the same answer would
+     * apply to every row, making the restriction a constant that selects either everything or nothing.
+     *
+     * @param tableDef the table definition of the entity being sub-queried. Only an entity can be sub-queried, so
+     * this does not accept the definition of an element collection.
+     * @param lambda to be used to add criteria to the subquery.
+     */
+    fun <ST : Any, DEF : YawnEntityTableDef<SOURCE, ST>> createSubQuery(
+        tableDef: DEF,
+        lambda: ExistsYawnQueryScope<SOURCE, ST, DEF>.(tableDef: DEF) -> Unit,
+    ): DetachedYawnBuilder<SOURCE, ST, DEF> {
+        val query = YawnQuery<SOURCE, ST>(tableDef.entityClass)
+        return DetachedYawnBuilder.create(tableDef, query, lambda)
     }
 
     fun <F : Any> nullable(

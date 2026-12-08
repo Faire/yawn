@@ -1,9 +1,13 @@
 package com.faire.yawn.criteria.query
 
 import com.faire.yawn.YawnDef
+import com.faire.yawn.YawnEntityTableDef
 import com.faire.yawn.YawnStringifiable
 import com.faire.yawn.YawnTableDef
+import com.faire.yawn.criteria.builder.BaseDetachedYawnBuilder
 import com.faire.yawn.criteria.builder.DetachedProjectedYawnBuilder
+import com.faire.yawn.criteria.builder.DetachedYawnBuilder
+import com.faire.yawn.query.YawnQuery
 import com.faire.yawn.query.YawnQueryCriterion
 import com.faire.yawn.query.YawnQueryWithCriterion
 import com.faire.yawn.query.YawnRestrictions
@@ -420,16 +424,45 @@ sealed interface YawnQueryScopeWithWhere<SOURCE : Any, T : Any> {
         add(YawnSubQueryRestrictions.notIn(column, detachedBuilder))
     }
 
-    fun <F> addExists(
-        detachedBuilder: DetachedProjectedYawnBuilder<*, *, *, F>,
+    fun addExists(
+        detachedBuilder: BaseDetachedYawnBuilder,
     ) {
         add(YawnSubQueryRestrictions.exists(detachedBuilder))
     }
 
-    fun <F> addNotExists(
-        detachedBuilder: DetachedProjectedYawnBuilder<*, *, *, F>,
+    fun addNotExists(
+        detachedBuilder: BaseDetachedYawnBuilder,
     ) {
         add(YawnSubQueryRestrictions.notExists(detachedBuilder))
+    }
+
+    /**
+     * Restricts to rows for which the given sub-query matches at least one row.
+     *
+     * This is the inline form: there is nothing to project and nothing to name, so the sub-query is written in place.
+     * Alternatively, you can create one with [BaseYawnQueryScope.createSubQuery] and call the `addExists` overload.
+     *
+     * ```kotlin
+     * addExists(BookTable.forSubQuery()) { books ->
+     *     addEq(books.author.foreignKey, people.id)
+     * }
+     * ```
+     */
+    fun <ST : Any, DEF : YawnEntityTableDef<SOURCE, ST>> addExists(
+        tableDef: DEF,
+        lambda: ExistsYawnQueryScope<SOURCE, ST, DEF>.(tableDef: DEF) -> Unit,
+    ) {
+        val query = YawnQuery<SOURCE, ST>(tableDef.entityClass)
+        add(YawnSubQueryRestrictions.exists(DetachedYawnBuilder.create(tableDef, query, lambda)))
+    }
+
+    /** Negated counterpart of the inline [addExists]. */
+    fun <ST : Any, DEF : YawnEntityTableDef<SOURCE, ST>> addNotExists(
+        tableDef: DEF,
+        lambda: ExistsYawnQueryScope<SOURCE, ST, DEF>.(tableDef: DEF) -> Unit,
+    ) {
+        val query = YawnQuery<SOURCE, ST>(tableDef.entityClass)
+        add(YawnSubQueryRestrictions.notExists(DetachedYawnBuilder.create(tableDef, query, lambda)))
     }
 
     fun <F> addEqAll(

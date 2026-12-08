@@ -1,6 +1,7 @@
 package com.faire.yawn.query
 
 import com.faire.yawn.YawnDef
+import com.faire.yawn.criteria.builder.BaseDetachedYawnBuilder
 import com.faire.yawn.criteria.builder.DetachedProjectedYawnBuilder
 import org.hibernate.criterion.Criterion
 import org.hibernate.criterion.Subqueries
@@ -11,7 +12,8 @@ import org.hibernate.criterion.Subqueries
  * @param SOURCE The type of the source entity.
  * @param F the type being projected to by the detached criteria.
  */
-interface YawnDetachedQueryRestriction<SOURCE : Any, F> : YawnQueryRestriction<SOURCE> {
+interface YawnDetachedQueryRestriction<SOURCE : Any, F> :
+    YawnQueryRestriction.YawnQueryRestrictionWithSubQuery<SOURCE> {
     val detachedBuilder: DetachedProjectedYawnBuilder<*, *, *, F>
 
     class EqualsDetached<SOURCE : Any, F>(
@@ -198,17 +200,22 @@ interface YawnDetachedQueryRestriction<SOURCE : Any, F> : YawnQueryRestriction<S
         )
     }
 
-    class ExistsDetached<SOURCE : Any, F>(
-        override val detachedBuilder: DetachedProjectedYawnBuilder<*, *, *, F>,
-    ) : YawnDetachedQueryRestriction<SOURCE, F> {
+    /**
+     * Existence asks nothing of what the sub-query selected, so unlike every restriction above these accept a
+     * [BaseDetachedYawnBuilder] and carry no projected type.
+     */
+    class ExistsDetached<SOURCE : Any>(
+        private val detachedBuilder: BaseDetachedYawnBuilder,
+    ) : YawnQueryRestriction.YawnQueryRestrictionWithSubQuery<SOURCE> {
         override fun compile(
             context: YawnCompilationContext,
         ): Criterion = Subqueries.exists(detachedBuilder.compile(context))
     }
 
-    class NotExistsDetached<SOURCE : Any, F>(
-        override val detachedBuilder: DetachedProjectedYawnBuilder<*, *, *, F>,
-    ) : YawnDetachedQueryRestriction<SOURCE, F> {
+    /** Negated counterpart of [ExistsDetached]. */
+    class NotExistsDetached<SOURCE : Any>(
+        private val detachedBuilder: BaseDetachedYawnBuilder,
+    ) : YawnQueryRestriction.YawnQueryRestrictionWithSubQuery<SOURCE> {
         override fun compile(
             context: YawnCompilationContext,
         ): Criterion = Subqueries.notExists(detachedBuilder.compile(context))
