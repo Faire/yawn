@@ -5,8 +5,8 @@ import com.faire.yawn.YawnEntityTableDef
 import com.faire.yawn.YawnSubQueryRoot
 import com.faire.yawn.criteria.builder.DetachedProjectedYawnBuilder
 import com.faire.yawn.criteria.builder.DetachedYawnBuilder
-import com.faire.yawn.newQuery
 import com.faire.yawn.project.YawnQueryProjection
+import com.faire.yawn.query.YawnQuery
 import com.faire.yawn.query.YawnQueryWithCriterion
 
 /**
@@ -45,7 +45,8 @@ abstract class BaseYawnQueryScope<SOURCE : Any, T : Any, DEF : YawnDef<SOURCE, T
             tableDef: DEF,
         ) -> YawnQueryProjection<SOURCE, PROJECTION>,
     ): DetachedProjectedYawnBuilder<SOURCE, ST, DEF, PROJECTION> {
-        return DetachedProjectedYawnBuilder.create(root.tableDef, root.newQuery(), lambda)
+        val tableDef = root.newTableDef()
+        return DetachedProjectedYawnBuilder.create(tableDef, YawnQuery(tableDef.entityClass), lambda)
     }
 
     /**
@@ -67,7 +68,8 @@ abstract class BaseYawnQueryScope<SOURCE : Any, T : Any, DEF : YawnDef<SOURCE, T
         root: YawnSubQueryRoot<DEF>,
         lambda: ExistsYawnQueryScope<SOURCE, ST, DEF>.(tableDef: DEF) -> Unit,
     ): DetachedYawnBuilder<SOURCE, ST, DEF> {
-        return DetachedYawnBuilder.create(root.tableDef, root.newQuery(), lambda)
+        val tableDef = root.newTableDef()
+        return DetachedYawnBuilder.create(tableDef, YawnQuery(tableDef.entityClass), lambda)
     }
 
     fun <F : Any> nullable(

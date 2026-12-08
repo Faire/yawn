@@ -4,6 +4,7 @@ import com.faire.yawn.Yawn
 import com.faire.yawn.YawnSubQueryRoot
 import com.faire.yawn.query.YawnSubQueryRestrictions
 import com.faire.yawn.setup.entities.BookTable
+import com.faire.yawn.setup.entities.Person
 import com.faire.yawn.setup.entities.PersonTable
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -199,29 +200,35 @@ internal class YawnSubQueryTest : BaseYawnDatabaseTest() {
     }
 
     @Test
-    fun `a sub-query root cannot wrap the root of a query`() {
+    fun `a stored sub-query root can be reused by a nested sub-query`() {
+        val bookRoot = BookTable.forSubQuery<Person>()
+
         transactor.open { session ->
-            assertThatThrownBy {
-                session.query(PersonTable) { people ->
-                    addExists(YawnSubQueryRoot(people)) { p -> addEq(p.name, "J.R.R. Tolkien") }
+            // Authors of a book whose author also wrote The Hobbit
+            val people = session.query(PersonTable) { people ->
+                addExists(bookRoot) { books ->
+                    addEq(books.author.foreignKey, people.id)
+                    addExists(bookRoot) { otherBooks ->
+                        addEq(otherBooks.author.foreignKey, books.author.foreignKey)
+                        addEq(otherBooks.name, "The Hobbit")
+                    }
                 }
-            }
-                .isInstanceOf(IllegalArgumentException::class.java)
-                .hasMessageContaining("forSubQuery()")
+            }.list()
+
+            assertThat(people.single().name).isEqualTo("J.R.R. Tolkien")
         }
     }
 
     @Test
-    fun `a sub-query root cannot wrap a join of a query`() {
+    fun `a sub-query root cannot hand out an existing table definition`() {
         transactor.open { session ->
             assertThatThrownBy {
-                session.query(BookTable) { books ->
-                    val authors = join(books.author)
-                    addExists(YawnSubQueryRoot(authors)) { a -> addEq(a.name, "J.R.R. Tolkien") }
+                session.query(PersonTable) { people ->
+                    addExists(YawnSubQueryRoot("people") { people }) { p -> addEq(p.name, "J.R.R. Tolkien") }
                 }
             }
-                .isInstanceOf(IllegalArgumentException::class.java)
-                .hasMessageContaining("forSubQuery()")
+                .isInstanceOf(IllegalStateException::class.java)
+                .hasMessageContaining("new table definition")
         }
     }
 }
