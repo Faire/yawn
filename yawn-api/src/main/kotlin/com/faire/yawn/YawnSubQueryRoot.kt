@@ -1,5 +1,6 @@
 package com.faire.yawn
 
+import com.faire.yawn.YawnTableDefParent.SubqueryTableDefParent
 import com.faire.yawn.query.YawnQuery
 
 /**
@@ -13,7 +14,16 @@ import com.faire.yawn.query.YawnQuery
  */
 class YawnSubQueryRoot<out DEF : YawnTableDef<*, *>>(
     internal val tableDef: DEF,
-)
+) {
+    init {
+        require(tableDef.parent is SubqueryTableDefParent) {
+            """
+            A sub-query root must be obtained via forSubQuery().
+            A table definition that is the root or a join of a query cannot be sub-queried.
+            """.trimIndent()
+        }
+    }
+}
 
 /**
  * Starts the empty query that a sub-query rooted here is built upon.

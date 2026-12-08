@@ -1,10 +1,12 @@
 package com.faire.yawn.database
 
 import com.faire.yawn.Yawn
+import com.faire.yawn.YawnSubQueryRoot
 import com.faire.yawn.query.YawnSubQueryRestrictions
 import com.faire.yawn.setup.entities.BookTable
 import com.faire.yawn.setup.entities.PersonTable
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.hibernate.sql.JoinType
 import org.junit.jupiter.api.Test
 
@@ -193,6 +195,33 @@ internal class YawnSubQueryTest : BaseYawnDatabaseTest() {
                 "J.K. Rowling",
                 "Hans Christian Andersen",
             )
+        }
+    }
+
+    @Test
+    fun `a sub-query root cannot wrap the root of a query`() {
+        transactor.open { session ->
+            assertThatThrownBy {
+                session.query(PersonTable) { people ->
+                    addExists(YawnSubQueryRoot(people)) { p -> addEq(p.name, "J.R.R. Tolkien") }
+                }
+            }
+                .isInstanceOf(IllegalArgumentException::class.java)
+                .hasMessageContaining("forSubQuery()")
+        }
+    }
+
+    @Test
+    fun `a sub-query root cannot wrap a join of a query`() {
+        transactor.open { session ->
+            assertThatThrownBy {
+                session.query(BookTable) { books ->
+                    val authors = join(books.author)
+                    addExists(YawnSubQueryRoot(authors)) { a -> addEq(a.name, "J.R.R. Tolkien") }
+                }
+            }
+                .isInstanceOf(IllegalArgumentException::class.java)
+                .hasMessageContaining("forSubQuery()")
         }
     }
 }
