@@ -7,7 +7,8 @@ import org.hibernate.criterion.CriteriaQuery
 
 /**
  * The [YawnSqlScope] handed to an expression for a Hibernate Criteria query renderer.
- * Responsible for providing a [YawnPathProvider] with a `.sql` compiler to render a SQL fragment in a projection.
+ * Responsible for providing a [YawnPathProvider] with a `.sql` compiler to render a SQL fragment, for either a projection
+ * or an ORDER BY clause.
  */
 internal class CriteriaSqlScope<SOURCE : Any>(
     private val context: YawnCompilationContext,
@@ -23,7 +24,7 @@ internal class CriteriaSqlScope<SOURCE : Any>(
             } catch (e: HibernateException) {
                 throw IllegalStateException(
                     """
-                    Could not resolve path "$path" to a column in a SQL projection.
+                    Could not resolve path "$path" to a column in a SQL expression.
                     If it is on a joined table, make sure the join is part of this query.
                     """.trimIndent(),
                     e,
@@ -33,7 +34,7 @@ internal class CriteriaSqlScope<SOURCE : Any>(
             check(columns.size == 1) {
                 """
                     Path "$path" is a multi-column mapping backed by columns (${columns.joinToString()}),
-                    and thus has no single-value substitute into a SQL projection.
+                    and thus has no single-value substitute into a SQL expression.
                     Reference one of its columns individually instead.
                 """.trimIndent()
             }

@@ -184,7 +184,7 @@ internal class YawnSqlValueProjectionTest : BaseYawnDatabaseTest() {
                 .isInstanceOf(IllegalStateException::class.java)
                 .hasMessageContaining("Path \"cid\" is a multi-column mapping backed by columns")
                 .hasMessageContaining("(this_.book_id, this_.owner_id)")
-                .hasMessageContaining("and thus has no single-value substitute into a SQL projection.")
+                .hasMessageContaining("and thus has no single-value substitute into a SQL expression.")
                 .hasMessageContaining("Reference one of its columns individually instead.")
         }
     }
