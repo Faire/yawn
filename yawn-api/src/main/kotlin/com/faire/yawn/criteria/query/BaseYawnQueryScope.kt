@@ -2,6 +2,7 @@ package com.faire.yawn.criteria.query
 
 import com.faire.yawn.YawnDef
 import com.faire.yawn.YawnEntityTableDef
+import com.faire.yawn.YawnSubQueryRoot
 import com.faire.yawn.criteria.builder.DetachedProjectedYawnBuilder
 import com.faire.yawn.criteria.builder.DetachedYawnBuilder
 import com.faire.yawn.project.YawnQueryProjection
@@ -34,18 +35,18 @@ abstract class BaseYawnQueryScope<SOURCE : Any, T : Any, DEF : YawnDef<SOURCE, T
      * @param DEF the table definition of the entity being sub-queried.
      * @param PROJECTION the type of the projection being returned by the subquery.
      *
-     * @param tableDef the table definition of the entity being sub-queried. Only an entity can be sub-queried, so
-     * this does not accept the definition of an element collection.
+     * @param root the entity being sub-queried, as given by `FooTable.forSubQuery()`. Only an entity can be
+     * sub-queried, so this does not accept the definition of an element collection.
      * @param lambda to be used to add criteria to the subquery.
      */
     fun <ST : Any, DEF : YawnEntityTableDef<SOURCE, ST>, PROJECTION : Any?> createProjectedSubQuery(
-        tableDef: DEF,
+        root: YawnSubQueryRoot<DEF>,
         lambda: ProjectedYawnQueryScope<SOURCE, ST, DEF, PROJECTION>.(
             tableDef: DEF,
         ) -> YawnQueryProjection<SOURCE, PROJECTION>,
     ): DetachedProjectedYawnBuilder<SOURCE, ST, DEF, PROJECTION> {
-        val query = YawnQuery<SOURCE, ST>(tableDef.entityClass)
-        return DetachedProjectedYawnBuilder.create(tableDef, query, lambda)
+        val tableDef = root.newTableDef()
+        return DetachedProjectedYawnBuilder.create(tableDef, YawnQuery(tableDef.entityClass), lambda)
     }
 
     /**
@@ -59,16 +60,16 @@ abstract class BaseYawnQueryScope<SOURCE : Any, T : Any, DEF : YawnDef<SOURCE, T
      * tested for existence, and a detached sub-query cannot reference the outer query - so the same answer would
      * apply to every row, making the restriction a constant that selects either everything or nothing.
      *
-     * @param tableDef the table definition of the entity being sub-queried. Only an entity can be sub-queried, so
-     * this does not accept the definition of an element collection.
+     * @param root the entity being sub-queried, as given by `FooTable.forSubQuery()`. Only an entity can be
+     * sub-queried, so this does not accept the definition of an element collection.
      * @param lambda to be used to add criteria to the subquery.
      */
     fun <ST : Any, DEF : YawnEntityTableDef<SOURCE, ST>> createSubQuery(
-        tableDef: DEF,
+        root: YawnSubQueryRoot<DEF>,
         lambda: ExistsYawnQueryScope<SOURCE, ST, DEF>.(tableDef: DEF) -> Unit,
     ): DetachedYawnBuilder<SOURCE, ST, DEF> {
-        val query = YawnQuery<SOURCE, ST>(tableDef.entityClass)
-        return DetachedYawnBuilder.create(tableDef, query, lambda)
+        val tableDef = root.newTableDef()
+        return DetachedYawnBuilder.create(tableDef, YawnQuery(tableDef.entityClass), lambda)
     }
 
     fun <F : Any> nullable(
