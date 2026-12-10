@@ -111,6 +111,52 @@ Some operations that do require the column context are also available outside th
 - `applyProjection`
 - `minBy` / `maxBy`
 
+## Ordering
+
+Order by a column with `orderAsc`/`orderDesc`, or pass one or more orders to `order`:
+
+```kotlin
+val results = yawn.query(BookTable) { books ->
+    order(YawnQueryOrder.asc(books.originalLanguage), YawnQueryOrder.desc(books.name))
+}.list()
+```
+
+### Ordering by a SQL expression
+
+To order by something that is not a column, such as a `COALESCE` or a `CASE`, pass `YawnQueryOrder.asc`/`.desc` a SQL expression instead. Reference
+columns with `.sql`, which resolves a property to the physical column backing it, already qualified by its table's alias (joined tables included):
+
+```kotlin
+val results = yawn.query(BookTable) { books ->
+    val authors = join(books.author)
+    order(
+        YawnQueryOrder.asc { "CASE WHEN ${authors.name.sql} = 'J.K. Rowling' THEN 0 ELSE 1 END" },
+        YawnQueryOrder.desc { "COALESCE(${books.rating.sql} * 100, ${books.numberOfPages.sql})" },
+        YawnQueryOrder.asc(books.name),
+    )
+}.list()
+```
+
+The expression is only rendered into the `ORDER BY` clause and never selected, so it works in queries returning entities, in projected queries, and in detached
+sub-queries. It is a `YawnQueryOrder` like any other, so it goes anywhere a column order does, including pagination and batching:
+
+```kotlin
+val page = yawn.query(BookTable).listPaginatedWithTotalResults(
+    page = PageNumber.zeroIndexed(0) / 20,
+    orders = listOf(
+        { YawnQueryOrder.desc { "COALESCE(${rating.sql} * 100, ${numberOfPages.sql})" } },
+        { YawnQueryOrder.asc(name) },
+    ),
+    uniqueColumn = { id },
+)
+```
+
+> [!WARNING]
+> The expression is raw SQL and cannot bind parameters, so any value in it is inlined verbatim. Never interpolate untrusted input into it. **Yawn** also
+> cannot verify it: it is up to you to write a valid expression for a single `ORDER BY` element.
+
+To order a projected query by an aggregate that it also selects, see [Ordering by an aggregate](projections.md#ordering-by-an-aggregate) instead.
+
 ## Lock Modes
 
 Yawn supports pessimistic locking through the `setLockMode` (or the `forUpdate`, `forUpdateNoWait` and `forShare` helpers).

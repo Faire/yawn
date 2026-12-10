@@ -14,6 +14,9 @@ import com.faire.yawn.query.YawnQueryOrder
  * expression instead (e.g. `max(createdAt)`), see [orderAscBy]/[orderDescBy] below - a distinct name is needed
  * since a member function of this name would otherwise shadow an extension of the same name entirely, regardless
  * of parameter types.
+ *
+ * To order by an expression that the query does not select, which is the only option in a query returning entities,
+ * pass [order] a [YawnQueryOrder] built from a SQL expression, e.g. `YawnQueryOrder.asc { "COALESCE(...)" }`.
  */
 sealed interface YawnQueryScopeWithOrder<SOURCE : Any, T : Any> {
     fun order(vararg orders: YawnQueryOrder<SOURCE>)

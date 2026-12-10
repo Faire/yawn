@@ -114,6 +114,8 @@ sorting in Kotlin. The value returned by `orderDescBy`/`orderAscBy` must be pass
 inside a `pair`/`triple`/`@YawnProjection` data class is fine): the expression can only be ordered by once it's also
 selected, so if the returned value isn't projected, resolving the order will fail at query time.
 
+To order by an expression *without* selecting it, see [Ordering by a SQL expression](basic_queries.md#ordering-by-a-sql-expression).
+
 ### Project to Data Class
 
 Sometimes you want to return more than a single field. For that, you can project to a data class with any assortment of columns you desire, built off of other
