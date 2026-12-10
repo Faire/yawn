@@ -32,6 +32,9 @@ a restriction.
 
 Within a query, you can create a sub-query that can access the context of the parent query. This is called a "correlated sub-query".
 
+The table being sub-queried is always given as `FooTable.forSubQuery()`. A table definition from the outer query, such
+as its root or one of its joins, is not accepted and will not compile.
+
 ```kotlin
 val people = session.query(PersonTable) { people ->
     val selectAuthorsOfLargeBooks = createProjectedSubQuery(BookTable.forSubQuery()) { books ->
