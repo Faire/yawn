@@ -1,5 +1,6 @@
 package com.faire.yawn.project
 
+import com.faire.yawn.query.DistinctOrderSelection
 import com.faire.yawn.query.YawnCompilationContext
 import org.hibernate.criterion.Projection
 import org.hibernate.criterion.Projections
@@ -13,26 +14,30 @@ import org.hibernate.criterion.Projections
 class ResolvedProjectionAdapter<SOURCE : Any, TO>(
     private val resolved: ResolvedProjection<SOURCE, TO>,
 ) : YawnQueryProjection<SOURCE, TO> {
-    internal fun selectedPaths(context: YawnCompilationContext): Set<String> = buildSet {
-        fun addSelectedPaths(leaf: ProjectionLeaf<SOURCE>) {
+    internal fun selectedOrderColumns(context: YawnCompilationContext): DistinctOrderSelection {
+        val paths = mutableSetOf<String>()
+        val aliases = mutableSetOf<String>()
+        fun addMappedPath(leaf: ProjectionLeaf<SOURCE>) {
             when (leaf) {
-                is ProjectionLeaf.Property -> add(leaf.column.generatePath(context))
+                is ProjectionLeaf.Property -> paths.add(leaf.column.generatePath(context))
                 is ProjectionLeaf.Aggregate -> if (leaf.kind == AggregateKind.GROUP_BY) {
-                    add(leaf.column.generatePath(context))
+                    paths.add(leaf.column.generatePath(context))
                 } else {
                     Unit
                 }
-                is ProjectionLeaf.Aliased -> {
-                    add(leaf.alias.generatePath(context))
-                    addSelectedPaths(leaf.inner)
-                }
+                is ProjectionLeaf.Aliased -> addMappedPath(leaf.inner)
                 is ProjectionLeaf.RowCount, is ProjectionLeaf.SqlValue -> Unit
             }
         }
 
         for (node in resolved.nodes) {
-            addSelectedPaths(node.leaf)
+            val leaf = node.leaf
+            if (leaf is ProjectionLeaf.Aliased) {
+                aliases.add(leaf.alias.generatePath(context))
+            }
+            addMappedPath(leaf)
         }
+        return DistinctOrderSelection(paths, aliases)
     }
 
     override fun compile(context: YawnCompilationContext): Projection {

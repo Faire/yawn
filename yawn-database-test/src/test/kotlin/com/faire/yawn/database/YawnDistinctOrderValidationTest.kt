@@ -9,11 +9,13 @@ import com.faire.yawn.query.YawnDistinctOrderValidation.Rule
 import com.faire.yawn.query.YawnDistinctOrderValidation.Violation
 import com.faire.yawn.query.YawnQueryOrder
 import com.faire.yawn.setup.entities.Book
+import com.faire.yawn.setup.entities.BookCoverTable
 import com.faire.yawn.setup.entities.BookTable
 import com.faire.yawn.setup.hibernate.YawnTestQueryFactory
 import com.faire.yawn.setup.hibernate.YawnTestSession
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.hibernate.exception.SQLGrammarException
 import org.junit.jupiter.api.Test
 
 internal class YawnDistinctOrderValidationTest : BaseYawnDatabaseTest() {
@@ -23,18 +25,20 @@ internal class YawnDistinctOrderValidationTest : BaseYawnDatabaseTest() {
             val violations = mutableListOf<Violation>()
             val yawn = session.validatingYawn(Rule.SELECT_LIST) { violations.add(it) }
 
-            session.yawn.project(BookTable) { books ->
-                order(YawnQueryOrder.asc(books.name))
-                project(books.rating)
-            }.distinct().compile()
+            assertThatThrownBy {
+                session.yawn.project(BookTable) { books ->
+                    order(YawnQueryOrder.asc(books.name))
+                    project(books.rating)
+                }.distinct().list()
+            }.isInstanceOf(SQLGrammarException::class.java)
             val query = yawn.project(BookTable) { books ->
                 order(YawnQueryOrder.asc(books.rating), YawnQueryOrder.asc(books.name))
                 project(books.rating)
             }
-            query.compile()
+            assertThat(query.list()).hasSize(6)
             assertThat(violations).isEmpty()
 
-            query.distinct().compile()
+            assertThatThrownBy { query.distinct().list() }.isInstanceOf(SQLGrammarException::class.java)
             assertThat(violations).containsExactly(Violation(Book::class.java, 2, Reason.UNSELECTED_PROPERTY))
         }
     }
@@ -108,7 +112,7 @@ internal class YawnDistinctOrderValidationTest : BaseYawnDatabaseTest() {
             }.distinct()
 
             assertThatThrownBy {
-                yawn.query(BookTable) { books -> addIn(books.name, subquery) }.compile()
+                yawn.query(BookTable) { books -> addIn(books.name, subquery) }.list()
             }.isInstanceOf(IllegalStateException::class.java).hasMessage(Reason.UNSELECTED_PROPERTY.name)
         }
     }
@@ -123,6 +127,81 @@ internal class YawnDistinctOrderValidationTest : BaseYawnDatabaseTest() {
             }.distinct().list()
 
             assertThat(result).hasSize(3)
+        }
+    }
+
+    @Test
+    fun `ordering by a composite key accepts all components selected individually`() {
+        transactor.open { session ->
+            val result = session.validatingYawn(Rule.SELECT_LIST).project(BookCoverTable) { covers ->
+                order(YawnQueryOrder.asc(covers.cid))
+                project(YawnProjections.pair(covers.cid.bookId, covers.cid.ownerId))
+            }.distinct().list()
+
+            assertThat(result).isNotEmpty()
+        }
+    }
+
+    @Test
+    fun `ordering by a composite key rejects a missing component`() {
+        transactor.open { session ->
+            assertThatThrownBy {
+                session.validatingYawn(Rule.SELECT_LIST).project(BookCoverTable) { covers ->
+                    order(YawnQueryOrder.asc(covers.cid))
+                    project(covers.cid.bookId)
+                }.distinct().list()
+            }.isInstanceOf(IllegalStateException::class.java).hasMessage(Reason.UNSELECTED_PROPERTY.name)
+        }
+    }
+
+    @Test
+    fun `selecting the whole composite key covers an ordered component`() {
+        transactor.open { session ->
+            val result = session.validatingYawn(Rule.SELECT_LIST).project(BookCoverTable) { covers ->
+                order(YawnQueryOrder.asc(covers.cid.bookId))
+                project(covers.cid)
+            }.distinct().list()
+
+            assertThat(result).isNotEmpty()
+        }
+    }
+
+    @Test
+    fun `join alias matching a selected root property does not make the joined column selected`() {
+        transactor.open { session ->
+            assertThatThrownBy {
+                session.validatingYawn(Rule.SELECT_LIST).project(BookCoverTable) { covers ->
+                    val books = join(covers.book)
+                    order(YawnQueryOrder.asc(books.name))
+                    project(covers.b)
+                }.distinct().list()
+            }.isInstanceOf(IllegalStateException::class.java).hasMessage(Reason.UNSELECTED_PROPERTY.name)
+        }
+    }
+
+    @Test
+    fun `raw SQL order checks its resolved column when a join alias matches a root property`() {
+        transactor.open { session ->
+            assertThatThrownBy {
+                session.validatingYawn(Rule.PROJECTED_COLUMNS).project(BookCoverTable) { covers ->
+                    val books = join(covers.book)
+                    order(YawnQueryOrder.asc { "LENGTH(${books.name.sql})" })
+                    project(covers.b)
+                }.distinct().list()
+            }.isInstanceOf(IllegalStateException::class.java).hasMessage(Reason.UNSELECTED_PROPERTY.name)
+        }
+    }
+
+    @Test
+    fun `same column name from a different table is not selected`() {
+        transactor.open { session ->
+            assertThatThrownBy {
+                session.validatingYawn(Rule.SELECT_LIST).project(BookTable) { books ->
+                    val authors = join(books.author)
+                    order(YawnQueryOrder.asc(authors.id))
+                    project(books.id)
+                }.distinct().list()
+            }.isInstanceOf(IllegalStateException::class.java).hasMessage(Reason.UNSELECTED_PROPERTY.name)
         }
     }
 

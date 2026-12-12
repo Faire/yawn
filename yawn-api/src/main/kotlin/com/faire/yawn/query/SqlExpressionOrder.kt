@@ -20,27 +20,33 @@ internal class SqlExpressionOrder<SOURCE : Any>(
     private val expression: YawnSqlScope<SOURCE>.() -> String,
     private val direction: Direction,
     private val nullPrecedence: NullPrecedence,
-    private val pathValidation: PathValidation? = null,
+    private val columnValidation: ColumnValidation? = null,
 ) : Order(SQL_EXPRESSION_PROPERTY_NAME, direction == Direction.ASC) {
-    class PathValidation(
-        val isSelected: (String) -> Boolean,
+    class ColumnValidation(
+        val selection: DistinctOrderSelection,
         val onViolation: () -> Unit,
-    )
+    ) {
+        fun render(
+            criteria: Criteria,
+            criteriaQuery: CriteriaQuery,
+            render: ((String) -> Unit) -> String,
+        ): String {
+            val selected by lazy { selection.columns(criteria, criteriaQuery) }
+            var unselectedColumn = false
+            val sql = render { column -> unselectedColumn = unselectedColumn || column !in selected }
+            if (unselectedColumn) onViolation()
+            return sql
+        }
+    }
 
     override fun toSqlString(
         criteria: Criteria,
         criteriaQuery: CriteriaQuery,
     ): String {
-        var unselectedPath = false
-        fun checkPath(path: String) {
-            if (pathValidation?.isSelected?.invoke(path) == false) {
-                unselectedPath = true
-            }
+        fun render(onColumn: ((String) -> Unit)?): String {
+            return expression(CriteriaSqlScope(context, criteria, criteriaQuery, onColumn))
         }
-        val onPath = if (pathValidation == null) null else ::checkPath
-        val scope = CriteriaSqlScope<SOURCE>(context, criteria, criteriaQuery, onPath)
-        val sql = expression(scope)
-        if (unselectedPath) pathValidation?.onViolation?.invoke()
+        val sql = columnValidation?.render(criteria, criteriaQuery, ::render) ?: render(null)
         return criteriaQuery.factory.jdbcServices.dialect.renderOrderByElement(
             sql,
             null,

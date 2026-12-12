@@ -3,6 +3,7 @@ package com.faire.yawn.query
 import com.faire.yawn.YawnTableDef
 import com.faire.yawn.YawnTableDefParent.AssociationTableDefParent
 import com.faire.yawn.criteria.query.JoinYawnQueryScope
+import com.faire.yawn.project.AliasedYawnValueProjector
 import com.faire.yawn.project.ResolvedProjectionAdapter
 import com.faire.yawn.project.YawnQueryProjection
 import com.faire.yawn.query.YawnDistinctOrderValidation.Reason
@@ -93,11 +94,7 @@ data class YawnQuery<SOURCE : Any, T : Any>(
             return orders.map { it.compile(context) }
         }
 
-        val paths = resolved.selectedPaths(context)
-        fun isSelected(path: String): Boolean {
-            return path in paths || paths.any { path.startsWith("$it.") }
-        }
-
+        val selection = resolved.selectedOrderColumns(context)
         return orders.mapIndexed { index, order ->
             fun report(reason: Reason) {
                 validation.onViolation(Violation(clazz, index + 1, reason))
@@ -105,10 +102,17 @@ data class YawnQuery<SOURCE : Any, T : Any>(
 
             when (val target = order.target) {
                 is YawnQueryOrder.Target.Property -> {
-                    if (!isSelected(target.property.generatePath(context))) {
-                        report(Reason.UNSELECTED_PROPERTY)
+                    val path = target.property.generatePath(context)
+                    if (target.property is AliasedYawnValueProjector<*, *>) {
+                        if (path !in selection.projectionAliases) {
+                            report(Reason.UNSELECTED_PROPERTY)
+                        }
+                        order.compile(context)
+                    } else {
+                        DistinctPropertyOrder(path, order.direction == YawnQueryOrder.Direction.ASC, selection) {
+                            report(Reason.UNSELECTED_PROPERTY)
+                        }.nulls(order.nullPrecedence)
                     }
-                    order.compile(context)
                 }
                 is YawnQueryOrder.Target.Sql -> when (validation.rule) {
                     Rule.SELECT_LIST -> {
@@ -120,7 +124,7 @@ data class YawnQuery<SOURCE : Any, T : Any>(
                         target.expression,
                         order.direction,
                         order.nullPrecedence,
-                        SqlExpressionOrder.PathValidation(::isSelected) { report(Reason.UNSELECTED_PROPERTY) },
+                        SqlExpressionOrder.ColumnValidation(selection) { report(Reason.UNSELECTED_PROPERTY) },
                     )
                 }
             }

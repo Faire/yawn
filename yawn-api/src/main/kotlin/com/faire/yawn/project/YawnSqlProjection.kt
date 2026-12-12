@@ -37,7 +37,7 @@ internal class YawnSqlProjection<SOURCE : Any>(
         position: Int,
         criteriaQuery: CriteriaQuery,
     ): String {
-        val scope = CriteriaSqlScope<SOURCE>(context, criteria, criteriaQuery, onPath = null)
+        val scope = CriteriaSqlScope<SOURCE>(context, criteria, criteriaQuery, onColumn = null)
         return "${leaf.render(scope)} as $columnAlias"
     }
 
