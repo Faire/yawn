@@ -53,7 +53,23 @@ internal class YawnDistinctOrderValidationTest : BaseYawnDatabaseTest() {
                 project(score)
             }.distinct().list()
 
-            assertThat(result).hasSize(3)
+            assertThat(result).containsExactly(0L, 9L, 10L)
+        }
+    }
+
+    @Test
+    fun `strict mode flags projecting the original SQL value instead of the returned order alias`() {
+        transactor.open { session ->
+            val violations = mutableListOf<Violation>()
+            val yawn = session.validatingYawn(Rule.SELECT_LIST) { violations.add(it) }
+
+            yawn.project(BookTable) { books ->
+                val score = sqlValue<Long> { "COALESCE(${books.rating.sql}, 0)" }
+                orderAscBy(score)
+                project(score)
+            }.distinct().compile()
+
+            assertThat(violations).containsExactly(Violation(Book::class.java, 1, Reason.UNSELECTED_PROPERTY))
         }
     }
 
