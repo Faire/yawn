@@ -14,10 +14,12 @@ internal class CriteriaSqlScope<SOURCE : Any>(
     private val context: YawnCompilationContext,
     private val criteria: Criteria,
     private val criteriaQuery: CriteriaQuery,
+    private val onPath: ((String) -> Unit)?,
 ) : YawnSqlScope<SOURCE> {
     override val YawnPathProvider<SOURCE>.sql: String
         get() {
             val path = generatePath(context)
+            onPath?.invoke(path)
 
             val columns = try {
                 criteriaQuery.getColumnsUsingProjection(criteria, path)

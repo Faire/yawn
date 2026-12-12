@@ -21,6 +21,9 @@ interface YawnBuilderWithDistinct<CRITERIA : BaseYawnBuilder<*>> {
      * `Projections.distinct(...)` at compilation time. For aggregate-level distinct
      * (e.g. `COUNT(DISTINCT col)`), use [com.faire.yawn.project.YawnProjections.countDistinct] instead.
      *
+     * For portability, project the values used to order the query. The full projection determines what
+     * is deduplicated. See [com.faire.yawn.query.YawnDistinctOrderValidation] for opt-in validation.
+     *
      * @param distinct whether to apply DISTINCT. Defaults to `true`. Pass `false` to turn off
      *   distinct for queries built piecemeal or to set from a variable.
      * @return this builder for chaining.

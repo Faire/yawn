@@ -10,6 +10,9 @@ import com.faire.yawn.criteria.query.YawnAliasManager
 data class YawnCompilationContext(
     val withSubQuery: Boolean = false,
 ) {
+    internal var distinctOrderValidation: YawnDistinctOrderValidation? = null
+        private set
+
     private val aliasManager: YawnAliasManager = YawnAliasManager()
 
     private var resultAliasCounter: Int = 0
@@ -37,6 +40,15 @@ data class YawnCompilationContext(
     companion object {
         fun fromQuery(query: YawnQuery<*, *>): YawnCompilationContext {
             return YawnCompilationContext(withSubQuery = query.hasSubQuery())
+        }
+
+        fun fromQuery(
+            query: YawnQuery<*, *>,
+            distinctOrderValidation: YawnDistinctOrderValidation?,
+        ): YawnCompilationContext {
+            return fromQuery(query).apply {
+                this.distinctOrderValidation = distinctOrderValidation
+            }
         }
     }
 }

@@ -13,6 +13,28 @@ import org.hibernate.criterion.Projections
 class ResolvedProjectionAdapter<SOURCE : Any, TO>(
     private val resolved: ResolvedProjection<SOURCE, TO>,
 ) : YawnQueryProjection<SOURCE, TO> {
+    internal fun selectedPaths(context: YawnCompilationContext): Set<String> = buildSet {
+        fun addSelectedPaths(leaf: ProjectionLeaf<SOURCE>) {
+            when (leaf) {
+                is ProjectionLeaf.Property -> add(leaf.column.generatePath(context))
+                is ProjectionLeaf.Aggregate -> if (leaf.kind == AggregateKind.GROUP_BY) {
+                    add(leaf.column.generatePath(context))
+                } else {
+                    Unit
+                }
+                is ProjectionLeaf.Aliased -> {
+                    add(leaf.alias.generatePath(context))
+                    addSelectedPaths(leaf.inner)
+                }
+                is ProjectionLeaf.RowCount, is ProjectionLeaf.SqlValue -> Unit
+            }
+        }
+
+        for (node in resolved.nodes) {
+            addSelectedPaths(node.leaf)
+        }
+    }
+
     override fun compile(context: YawnCompilationContext): Projection {
         val nodes = resolved.nodes
         check(nodes.isNotEmpty()) { "Cannot compile an empty projection." }

@@ -20,14 +20,29 @@ internal class SqlExpressionOrder<SOURCE : Any>(
     private val expression: YawnSqlScope<SOURCE>.() -> String,
     private val direction: Direction,
     private val nullPrecedence: NullPrecedence,
+    private val pathValidation: PathValidation? = null,
 ) : Order(SQL_EXPRESSION_PROPERTY_NAME, direction == Direction.ASC) {
+    class PathValidation(
+        val isSelected: (String) -> Boolean,
+        val onViolation: () -> Unit,
+    )
+
     override fun toSqlString(
         criteria: Criteria,
         criteriaQuery: CriteriaQuery,
     ): String {
-        val scope = CriteriaSqlScope<SOURCE>(context, criteria, criteriaQuery)
+        var unselectedPath = false
+        fun checkPath(path: String) {
+            if (pathValidation?.isSelected?.invoke(path) == false) {
+                unselectedPath = true
+            }
+        }
+        val onPath = if (pathValidation == null) null else ::checkPath
+        val scope = CriteriaSqlScope<SOURCE>(context, criteria, criteriaQuery, onPath)
+        val sql = expression(scope)
+        if (unselectedPath) pathValidation?.onViolation?.invoke()
         return criteriaQuery.factory.jdbcServices.dialect.renderOrderByElement(
-            expression(scope),
+            sql,
             null,
             directionSql,
             nullPrecedence,

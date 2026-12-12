@@ -151,6 +151,8 @@ val page = yawn.query(BookTable).listPaginatedWithTotalResults(
 )
 ```
 
+For projected queries using `distinct()`, see [DISTINCT order validation](projections.md#opt-in-distinct-order-validation).
+
 > [!WARNING]
 > The expression is raw SQL and cannot bind parameters, so any value in it is inlined verbatim. Never interpolate untrusted input into it. **Yawn** also
 > cannot verify it: it is up to you to write a valid expression for a single `ORDER BY` element.
