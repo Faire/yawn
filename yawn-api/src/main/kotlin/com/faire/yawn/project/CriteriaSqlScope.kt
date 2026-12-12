@@ -14,6 +14,7 @@ internal class CriteriaSqlScope<SOURCE : Any>(
     private val context: YawnCompilationContext,
     private val criteria: Criteria,
     private val criteriaQuery: CriteriaQuery,
+    private val onColumn: ((String) -> Unit)?,
 ) : YawnSqlScope<SOURCE> {
     override val YawnPathProvider<SOURCE>.sql: String
         get() {
@@ -39,6 +40,6 @@ internal class CriteriaSqlScope<SOURCE : Any>(
                 """.trimIndent()
             }
 
-            return columns.single()
+            return columns.single().also { onColumn?.invoke(it) }
         }
 }

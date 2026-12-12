@@ -3,8 +3,14 @@ package com.faire.yawn.query
 import com.faire.yawn.YawnTableDef
 import com.faire.yawn.YawnTableDefParent.AssociationTableDefParent
 import com.faire.yawn.criteria.query.JoinYawnQueryScope
+import com.faire.yawn.project.AliasedYawnValueProjector
+import com.faire.yawn.project.ResolvedProjectionAdapter
 import com.faire.yawn.project.YawnQueryProjection
+import com.faire.yawn.query.YawnDistinctOrderValidation.Reason
+import com.faire.yawn.query.YawnDistinctOrderValidation.Rule
+import com.faire.yawn.query.YawnDistinctOrderValidation.Violation
 import com.faire.yawn.query.YawnQueryRestriction.YawnQueryRestrictionWithNestedRestriction
+import org.hibernate.criterion.Order
 import org.hibernate.criterion.Projection
 import org.hibernate.criterion.Projections
 import org.hibernate.sql.JoinType
@@ -76,6 +82,53 @@ data class YawnQuery<SOURCE : Any, T : Any>(
             orders = MutableList(orders.size) { orders[it].copy() },
             queryHints = MutableList(queryHints.size) { queryHints[it] },
         )
+    }
+
+    /**
+     * Query factories should use this to compile the orders so opted-in validation sees the full query.
+     */
+    fun compileOrders(context: YawnCompilationContext): List<Order> {
+        val validation = context.distinctOrderValidation
+        val resolved = projection as? ResolvedProjectionAdapter<SOURCE, *>
+        if (validation == null || !distinct || orders.isEmpty() || resolved == null) {
+            return orders.map { it.compile(context) }
+        }
+
+        val selection = resolved.selectedOrderColumns(context)
+        return orders.mapIndexed { index, order ->
+            fun report(reason: Reason) {
+                validation.onViolation(Violation(clazz, index + 1, reason))
+            }
+
+            when (val target = order.target) {
+                is YawnQueryOrder.Target.Property -> {
+                    val path = target.property.generatePath(context)
+                    if (target.property is AliasedYawnValueProjector<*, *>) {
+                        if (path !in selection.projectionAliases) {
+                            report(Reason.UNSELECTED_PROPERTY)
+                        }
+                        order.compile(context)
+                    } else {
+                        DistinctPropertyOrder(path, order.direction == YawnQueryOrder.Direction.ASC, selection) {
+                            report(Reason.UNSELECTED_PROPERTY)
+                        }.nulls(order.nullPrecedence)
+                    }
+                }
+                is YawnQueryOrder.Target.Sql -> when (validation.rule) {
+                    Rule.SELECT_LIST -> {
+                        report(Reason.SQL_EXPRESSION_REQUIRES_PROJECTION)
+                        order.compile(context)
+                    }
+                    Rule.PROJECTED_COLUMNS -> SqlExpressionOrder(
+                        context,
+                        target.expression,
+                        order.direction,
+                        order.nullPrecedence,
+                        SqlExpressionOrder.ColumnValidation(selection) { report(Reason.UNSELECTED_PROPERTY) },
+                    )
+                }
+            }
+        }
     }
 
     fun compileProjection(context: YawnCompilationContext): Projection? {

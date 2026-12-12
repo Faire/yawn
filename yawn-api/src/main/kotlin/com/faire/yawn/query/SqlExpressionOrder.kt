@@ -20,14 +20,35 @@ internal class SqlExpressionOrder<SOURCE : Any>(
     private val expression: YawnSqlScope<SOURCE>.() -> String,
     private val direction: Direction,
     private val nullPrecedence: NullPrecedence,
+    private val columnValidation: ColumnValidation? = null,
 ) : Order(SQL_EXPRESSION_PROPERTY_NAME, direction == Direction.ASC) {
+    class ColumnValidation(
+        val selection: DistinctOrderSelection,
+        val onViolation: () -> Unit,
+    ) {
+        fun render(
+            criteria: Criteria,
+            criteriaQuery: CriteriaQuery,
+            render: ((String) -> Unit) -> String,
+        ): String {
+            val selected by lazy { selection.columns(criteria, criteriaQuery) }
+            var unselectedColumn = false
+            val sql = render { column -> unselectedColumn = unselectedColumn || column !in selected }
+            if (unselectedColumn) onViolation()
+            return sql
+        }
+    }
+
     override fun toSqlString(
         criteria: Criteria,
         criteriaQuery: CriteriaQuery,
     ): String {
-        val scope = CriteriaSqlScope<SOURCE>(context, criteria, criteriaQuery)
+        fun render(onColumn: ((String) -> Unit)?): String {
+            return expression(CriteriaSqlScope(context, criteria, criteriaQuery, onColumn))
+        }
+        val sql = columnValidation?.render(criteria, criteriaQuery, ::render) ?: render(null)
         return criteriaQuery.factory.jdbcServices.dialect.renderOrderByElement(
-            expression(scope),
+            sql,
             null,
             directionSql,
             nullPrecedence,

@@ -91,6 +91,31 @@ val authorNames = yawn.project(BookTable) { books ->
 
 `distinct()` is only available on projected queries, since Hibernate only supports `DISTINCT` through projections.
 
+For portable `DISTINCT` queries, select everything you order by. To order by a computed value, pass it to
+`orderAscBy` or `orderDescBy` and include the returned projection. Adding a value to the projection also adds it
+to the row used for deduplication. To get one row per group ordered by a value from that group, use
+`groupBy` and order by an aggregate instead.
+
+#### Opt-in DISTINCT order validation
+
+Validation is off by default. To enable it, a `YawnQueryFactory` passes a `YawnDistinctOrderValidation` to
+`YawnCompilationContext.fromQuery` and adds the orders returned by `query.compileOrders(context)` to its criteria.
+Detached subqueries use the same policy.
+
+- `SELECT_LIST` checks the mapped SQL columns (including their table aliases) and projection aliases. Every column in a
+  composite order must be selected. It flags raw SQL orders even when an identical SQL expression is selected separately.
+  Use the `orderAscBy` or `orderDescBy` projection to avoid the ambiguity.
+- `PROJECTED_COLUMNS` also allows expressions whose `.sql` references are all selected. It tracks references
+  during Hibernate SQL rendering and cannot see column names typed directly into the SQL string.
+
+Mapped columns are resolved during Hibernate SQL rendering. The violation callback may report the finding and continue,
+or throw to prevent execution. Custom projections that do not use Yawn's resolved projection adapter are left to the database.
+
+Validation checks the requested order, not additional sort keys inserted by the Hibernate dialect. For example, Hibernate
+5.6's CockroachDB dialect can render `ASC NULLS LAST` as two sort keys by inserting a `CASE WHEN … IS NULL` expression.
+CockroachDB can reject the resulting `SELECT DISTINCT` even when the requested order is selected. If you need explicit
+null positioning, verify the generated SQL on CockroachDB; grouping or a separate query layer may be needed.
+
 > [!NOTE]
 > 🥱 If something isn’t support by **Yawn**, you can also create your own custom `YawnQueryProjection` by implementing the interface. However, in that case you
 > will need to guarantee the type-safety of your implementation!

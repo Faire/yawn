@@ -54,8 +54,8 @@ internal fun <SOURCE : Any, T : Any> buildDetachedCriteria(
         detachedCriteria.add(criterion)
     }
 
-    for (order in query.orders) {
-        detachedCriteria.addOrder(order.compile(context))
+    for (order in query.compileOrders(context)) {
+        detachedCriteria.addOrder(order)
     }
 
     val hibernateProjection = query.compileProjection(context)

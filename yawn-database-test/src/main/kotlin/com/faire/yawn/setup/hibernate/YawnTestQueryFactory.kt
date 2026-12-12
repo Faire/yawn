@@ -3,6 +3,7 @@ package com.faire.yawn.setup.hibernate
 import com.faire.yawn.YawnTableDef
 import com.faire.yawn.query.CompiledYawnQuery
 import com.faire.yawn.query.YawnCompilationContext
+import com.faire.yawn.query.YawnDistinctOrderValidation
 import com.faire.yawn.query.YawnLockMode
 import com.faire.yawn.query.YawnQuery
 import com.faire.yawn.query.YawnQueryFactory
@@ -12,9 +13,10 @@ import org.hibernate.Session
 
 internal class YawnTestQueryFactory(
     val session: Session,
+    private val distinctOrderValidation: YawnDistinctOrderValidation? = null,
 ) : YawnQueryFactory {
     override fun <T : Any> compile(query: YawnQuery<*, T>, tableDef: YawnTableDef<*, *>): CompiledYawnQuery<T> {
-        val context = YawnCompilationContext.fromQuery(query)
+        val context = YawnCompilationContext.fromQuery(query, distinctOrderValidation)
 
         @Suppress("DEPRECATION")
         val rawQuery = context.generateAlias(tableDef)
@@ -44,8 +46,8 @@ internal class YawnTestQueryFactory(
             rawQuery.add(criterion)
         }
 
-        for (order in query.orders) {
-            rawQuery.addOrder(order.compile(context))
+        for (order in query.compileOrders(context)) {
+            rawQuery.addOrder(order)
         }
 
         val maxResults = query.maxResults

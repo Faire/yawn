@@ -46,6 +46,9 @@ internal class BookCover : TimestampedEntity<BookCover>() {
     @Column
     var inscription: String? = null
 
+    @Column(name = "alias_collision_marker")
+    var b: Int = 0
+
     enum class Material {
         PAPER_BAG,
         CLOTH,
